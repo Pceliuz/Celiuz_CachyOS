@@ -29,6 +29,11 @@ preparar_entorno
 CAT="$REPO/hypr/scripts/lib/apps_catalogo.py"
 export CELIUZ_CATALOGO_GITHUB="$TMP/github"
 export CELIUZ_APPS_LISTA="$TMP/lista.json"
+# Lo de root de Celiuz Remoto (/etc/systemd/system/celiuz-remoto-entrar@...),
+# en una raiz de mentira: en un equipo que ya lo tiene puesto (la laptop, el
+# 2026-11-23) instalar.sh lo veia y fallaban 5 comprobaciones.
+export CELIUZ_REMOTO_RAIZ_SISTEMA="$TMP/raiz"
+mkdir -p "$CELIUZ_REMOTO_RAIZ_SISTEMA"
 export GIT_AUTHOR_NAME=prueba GIT_AUTHOR_EMAIL=p@p GIT_COMMITTER_NAME=prueba GIT_COMMITTER_EMAIL=p@p
 ANUNCIOS="$XDG_DATA_HOME/celiuz/apps.d"
 CLON="$XDG_DATA_HOME/celiuz/apps/app-falsa"
