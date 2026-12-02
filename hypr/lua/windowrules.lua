@@ -73,18 +73,77 @@ end
 
 -- Los temporizadores se guardan hasta que disparan: son objetos con __gc, y
 -- uno que nadie referencia podria recogerse antes de tiempo.
+-- --- La bandeja de Wine, fuera de la vista ---
+-- (2026-12-01) Con el launcher de Wuthering Waves salia una barrita blanca de
+-- 160x20 en la esquina de arriba a la izquierda, con un icono dentro. No es
+-- del juego: es la bandeja del sistema que se dibuja Wine (`explorer.exe
+-- /desktop`, el proceso del escritorio de cada prefijo) cuando una app pone un
+-- icono junto al reloj y en XWayland no hay bandeja de X que lo recoja (la de
+-- waybar es otra cosa). Cerrarla no hace nada: no es del juego, y Wine la
+-- vuelve a sacar. Lleva la clase del juego (steam_app_<id>) y el titulo vacio,
+-- y eso no basta para reconocerla: un juego tambien abre ventanas sin titulo.
+-- Lo que la delata es el PROCESO, y por eso se mira /proc y no una regla.
+--
+-- Vale para cualquier juego de Proton o de Wine (Lutris, Heroic). Se manda a un
+-- escritorio especial que no se abre nunca, sin matar nada; el modo gaming no
+-- mira los especiales. Ojo: con escritorio VIRTUAL de Wine la orden es
+-- `/desktop=nombre,AxB` y esa ventana ES el juego entero; el `$` del patron la
+-- deja fuera. Para quitarla del todo en un prefijo: ShowSystray = 0 en
+-- HKCU\Software\Wine\Explorer. Lo vigila tests/unidad/config-lua.sh (seccion 9).
+local BANDEJA_WINE = "special:wine-bandeja"
+
+local function es_bandeja_de_wine(w)
+    if not w.xwayland or type(w.pid) ~= "number" or w.pid <= 0 then
+        return false
+    end
+    local ok, orden = pcall(function()
+        local f = io.open("/proc/" .. w.pid .. "/cmdline", "rb")
+        if not f then
+            return ""
+        end
+        local s = f:read("a") or ""
+        f:close()
+        return s
+    end)
+    if not ok or not orden then
+        return false
+    end
+    -- Wine reescribe su linea de ordenes en una sola, rellena de espacios.
+    orden = orden:gsub("%z", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):lower()
+    return orden:find("explorer%.exe /desktop$") ~= nil
+end
+
+local function esconder_bandeja(direccion)
+    local ok, w = pcall(hl.get_window, "address:" .. direccion)
+    if not ok or not w or not w.mapped then
+        return
+    end
+    if w.workspace and w.workspace.name == BANDEJA_WINE then
+        return
+    end
+    if es_bandeja_de_wine(w) then
+        hl.dispatch(hl.dsp.window.move({ workspace = BANDEJA_WINE, follow = false,
+                                         window = "address:" .. direccion }))
+    end
+end
+
+local function repasar(direccion)
+    esconder_bandeja(direccion)
+    rescatar(direccion)
+end
+
 local pendientes = {}
 hl.on("window.open", function(w)
     local direccion = w and w.address
     if not direccion then
         return
     end
-    rescatar(direccion)
+    repasar(direccion)
     for _, ms in ipairs({ 300, 1500, 4000 }) do
         local clave = direccion .. "@" .. ms
         pendientes[clave] = hl.timer(function()
             pendientes[clave] = nil
-            rescatar(direccion)
+            repasar(direccion)
         end, { timeout = ms, type = "oneshot" })
     end
 end)

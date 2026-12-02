@@ -203,17 +203,32 @@ return {
     v("0xcompleta", -1614, 148, 1308, 784, { fullscreen = 2 }),    -- a pantalla completa: no
     v("0xmini", -32000, -32000, 1, 1),                     -- ventanita auxiliar de Wine
     v("0xtarde", 600, 300, 1308, 784, { luego = { at = { x = -1614, y = 148 } } }),  -- se va DESPUES de abrirse
+    -- La bandeja de Wine (2026-12-01): se reconoce por su proceso.
+    v("0xbandeja", 3, 29, 160, 20, { xwayland = true, pid = 101 }),      -- la de Wuwa, tal cual
+    v("0xbandeja-nul", 3, 29, 160, 20, { xwayland = true, pid = 104 }),  -- con la orden separada por NUL
+    v("0xvirtual", 0, 0, 1920, 1080, { xwayland = true, pid = 102 }),    -- escritorio virtual: ES el juego
+    v("0xlauncher", 600, 300, 1308, 784, { xwayland = true, pid = 103 }),-- el launcher, otro proceso
+    v("0xnativa", 600, 300, 400, 300, { xwayland = false, pid = 101 }),  -- no es de XWayland
+    v("0xsinproc", 600, 300, 400, 300, { xwayland = true, pid = 999 }),  -- su proceso ya no esta
 }
 EOF
-HL_PANTALLAS="$TMP/dos-pantallas.lua" HL_VENTANAS="$TMP/ventanas.lua" cargar "$TMP/ventanas.json"; codigo=$?
+mkdir -p "$TMP/proc/101" "$TMP/proc/102" "$TMP/proc/103" "$TMP/proc/104"
+printf '%-250s' 'C:\windows\system32\explorer.exe /desktop' > "$TMP/proc/101/cmdline"
+printf 'C:\\windows\\system32\\explorer.exe /desktop=shell,1920x1080' > "$TMP/proc/102/cmdline"
+printf 'S:\\steamapps\\common\\Wuthering Waves\\launcher_main.exe --LauncherRootDir S:\\x' > "$TMP/proc/103/cmdline"
+printf 'C:\\windows\\system32\\EXPLORER.EXE\0/desktop\0' > "$TMP/proc/104/cmdline"
+HL_PROC="$TMP/proc" HL_PANTALLAS="$TMP/dos-pantallas.lua" HL_VENTANAS="$TMP/ventanas.lua" cargar "$TMP/ventanas.json"; codigo=$?
 afirmar_igual "0" "$codigo" "carga y abre las ventanas sin error"
 afirmar "   sin nada por stderr" test ! -s "$TMP/ventanas.json.err"
 [ -s "$TMP/ventanas.json.err" ] && sed 's/^/      /' "$TMP/ventanas.json.err"
 centradas() { consulta "$TMP/ventanas.json" "' '.join(sorted({d['args'][0]['window'] for d in R['despachos'] if d['dsp']=='window.center'}))"; }
 afirmar_igual "address:0xbajo address:0xtarde address:0xwuwa" "$(centradas)" \
     "se centran SOLO las que caen fuera: el launcher, la de abajo y la que se fue despues"
-afirmar_igual "0" "$(consulta "$TMP/ventanas.json" "len([d for d in R['despachos'] if d['dsp']!='window.center'])")" \
-    "   y no se despacha nada mas (ni foco, ni mover de escritorio)"
+escondidas() { consulta "$TMP/ventanas.json" "' '.join(sorted({d['args'][0]['window'] for d in R['despachos'] if d['dsp']=='window.move' and d['args'][0].get('workspace')=='special:wine-bandeja' and d['args'][0].get('follow') is False}))"; }
+afirmar_igual "address:0xbandeja address:0xbandeja-nul" "$(escondidas)" \
+    "la bandeja de Wine se esconde, sin llevarte; el escritorio virtual y el launcher no"
+afirmar_igual "0" "$(consulta "$TMP/ventanas.json" "len([d for d in R['despachos'] if d['dsp']!='window.center' and not (d['dsp']=='window.move' and d['args'][0].get('workspace')=='special:wine-bandeja')])")" \
+    "   y no se despacha nada mas (ni foco, ni mover a otro escritorio)"
 
 afirmar_intacta_la_casa_real
 resumen

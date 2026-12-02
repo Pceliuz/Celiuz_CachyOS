@@ -120,7 +120,10 @@ Antes de culpar a Proton, `hyprctl clients -j` (¿hay ventana y dónde está?) y
 `~/.local/share/Steam/logs/content_log.txt` (busca `deleted files`). Lo de la
 ventana fuera ya lo corrige `lua/windowrules.lua` para toda flotante (y ojo:
 `hl.get_monitor_at` devuelve la pantalla MÁS CERCANA, no nil). La historia
-entera, en `SIGUIENTE.md`.
+entera, en `SIGUIENTE.md`. Y una barrita blanca de 160x20 arriba a la
+izquierda con la clase del juego es la **bandeja de Wine** (`explorer.exe
+/desktop`), no una ventana suya: la esconde también `lua/windowrules.lua`
+(2026-12-01), mirando el proceso.
 
 ---
 

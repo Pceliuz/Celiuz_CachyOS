@@ -82,6 +82,19 @@ hl = {
 R.despachos = {}
 VENTANAS, TEMPORIZADORES = {}, {}
 
+-- HL_PROC: una carpeta que hace de /proc para lo que la config lee de ahi (la
+-- linea de ordenes de una ventana: la bandeja de Wine, lua/windowrules.lua).
+local proc = os.getenv("HL_PROC")
+if proc then
+    local abrir = io.open
+    io.open = function(ruta, modo)
+        if type(ruta) == "string" and ruta:sub(1, 6) == "/proc/" then
+            ruta = proc .. ruta:sub(6)
+        end
+        return abrir(ruta, modo)
+    end
+end
+
 dofile(HOME .. "/.config/hypr/hyprland.lua")
 
 -- Lo que arranca con la sesion: se dispara hyprland.start como haria Hyprland.
