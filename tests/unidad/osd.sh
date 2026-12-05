@@ -129,6 +129,46 @@ afirmar_contiene "$REGISTRO/wpctl.log" "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5
     "si suena por la predeterminada, se mueve la predeterminada"
 afirmar "y el aviso no lleva nombre" bash -c '! grep -q " · " <<< "$1"' _ "$(ultimo_aviso)"
 
+titulo "6b. Con EasyEffects en medio, la salida de verdad y no su sink virtual"
+# Lo del 2026-12-05: Brave suena por easyeffects_sink (110, virtual, su
+# monitor no aplica volumen), el ecualizador (120) lo lee y lo manda a $1. Las
+# teclas bajaban el sink virtual a 0 y el juego sonaba igual.
+pw_ee() {   # pw_ee <salida final del ecualizador>
+    cat > "$TMP/pw.json" <<JSON
+[
+ {"id": 58, "type": "PipeWire:Interface:Node", "info": {"state": "suspended", "props": {
+   "media.class": "Audio/Sink", "node.name": "alsa_output.analog", "node.description": "Audio Interno"}}},
+ {"id": 96, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+   "media.class": "Audio/Sink", "node.name": "alsa_output.razer", "node.nick": "BlackShark"}}},
+ {"id": 110, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+   "media.class": "Audio/Sink", "node.name": "easyeffects_sink", "node.description": "Easy Effects Sink",
+   "node.virtual": true, "monitor.channel-volumes": "false"}}},
+ {"id": 120, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+   "node.name": "ee_soe_equalizer"}}},
+ {"id": 68, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+   "media.class": "Stream/Output/Audio", "application.name": "Brave"}}},
+ {"id": 200, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 68, "input-node-id": 110}},
+ {"id": 201, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 110, "input-node-id": 120}},
+ {"id": 202, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 120, "input-node-id": $1}},
+ {"id": 40, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"},
+  "metadata": [{"subject": 0, "key": "default.audio.sink", "type": "Spa:String:JSON",
+                "value": {"name": "alsa_output.analog"}}]}
+]
+JSON
+}
+pw_ee 96
+: > "$REGISTRO/wpctl.log"
+correr volumen bajar
+afirmar_contiene "$REGISTRO/wpctl.log" "set-volume 96 5%-" "baja los auriculares a los que llega el ecualizador"
+afirmar_no_contiene "$REGISTRO/wpctl.log" "set-volume 110" "y no el sink virtual de EasyEffects"
+afirmar "el aviso nombra los auriculares" grep -q "· BlackShark" <<< "$(ultimo_aviso)"
+
+pw_ee 58
+: > "$REGISTRO/wpctl.log"
+correr volumen subir
+afirmar_contiene "$REGISTRO/wpctl.log" "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%\+" \
+    "si el ecualizador acaba en la predeterminada, la predeterminada"
+
 # Si pw-dump falla, la predeterminada: la tecla nunca se queda sin hacer nada.
 binario_falso pw-dump 1
 : > "$REGISTRO/wpctl.log"

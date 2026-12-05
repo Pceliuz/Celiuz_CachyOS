@@ -32,6 +32,14 @@ teclas bajaban los altavoces internos a 0 mientras Brave seguia sonando al
 100% por los TWS. Lo que suena se sabe por los enlaces de PipeWire de cada
 flujo en marcha (`state: running`), no por adivinar.
 
+Y si esa salida es VIRTUAL y su monitor no aplica el volumen
+(`monitor.channel-volumes = false`), moverla no hace nada: es el sink de
+EasyEffects. Las apps suenan por `easyeffects_sink`, el ecualizador lee su
+monitor y lo manda a los auriculares, y el volumen del sink virtual se queda
+por el camino. Medido el 2026-12-05 con EasyEffects 8 en la PC: las teclas
+dejaron `easyeffects_sink` a 0 y el juego seguia sonando igual. Se sigue el
+grafo desde ahi hasta la salida de verdad.
+
 LA MUSICA (MPRIS)
 -----------------
 Por D-Bus a pelo, sin playerctl: quien clona el repo no tiene por que tenerlo.
@@ -247,6 +255,7 @@ def salida_en_uso(dump=None):
     vale @DEFAULT_AUDIO_SINK@. Ver la cabecera."""
     dump = dump if dump is not None else _pw_dump()
     salidas, en_marcha, enlaces = {}, set(), []
+    sordas = set()          # salidas virtuales cuyo volumen no llega a nada
     predeterminada = None
     for o in dump:
         tipo = o.get("type")
@@ -258,6 +267,9 @@ def salida_en_uso(dump=None):
                 salidas[o.get("id")] = (p.get("node.name") or "",
                                         p.get("node.nick") or p.get("node.description")
                                         or p.get("node.name") or "")
+                if str(p.get("node.virtual")).lower() == "true" and \
+                        str(p.get("monitor.channel-volumes")).lower() != "true":
+                    sordas.add(o.get("id"))
             elif clase == "Stream/Output/Audio" and info.get("state") == "running":
                 en_marcha.add(o.get("id"))
         elif tipo == "PipeWire:Interface:Link":
@@ -267,11 +279,30 @@ def salida_en_uso(dump=None):
             for m in o.get("metadata") or []:
                 if m.get("key") == "default.audio.sink" and isinstance(m.get("value"), dict):
                     predeterminada = m["value"].get("name")
+    def de_verdad(salida):
+        """De una salida sorda, la salida a la que acaba llegando su sonido
+        (por los nodos del filtro y otras sordas); si no se llega a ninguna,
+        ella misma."""
+        vistos, frente = {salida}, [salida]
+        while frente:
+            siguiente = []
+            for nodo in frente:
+                for o, d in enlaces:
+                    if o != nodo or d in vistos:
+                        continue
+                    vistos.add(d)
+                    if d in salidas and d not in sordas:
+                        return d
+                    siguiente.append(d)
+            frente = siguiente
+        return salida
+
     # Cuantos flujos en marcha van a cada salida (un flujo estereo son varios
     # enlaces, pero cuenta una vez).
     cuenta = {}
     for flujo in en_marcha:
-        for destino in {d for o, d in enlaces if o == flujo and d in salidas}:
+        destinos = {d for o, d in enlaces if o == flujo and d in salidas}
+        for destino in {de_verdad(d) if d in sordas else d for d in destinos}:
             cuenta[destino] = cuenta.get(destino, 0) + 1
     if not cuenta:
         return None
