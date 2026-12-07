@@ -66,8 +66,33 @@ fi
 # (el driver NVIDIA en el initramfs, -5 al restaurar) y por eso pedia
 # confirmacion; con el driver fuera del initramfs (paso 8c de instalar.sh) el
 # ciclo real volvio limpio el 2026-11-18, y la pregunta se quito.
+#
+# Y antes de nada se le PREGUNTA a logind (CanHibernate). En la laptop la unica
+# swap era zram, que vive en la RAM y se borra al apagar: el SwapFree de abajo
+# la contaba como sitio, el menu llamaba a `systemctl hibernate` y no pasaba
+# nada (2026-12-07). logind contesta "na" en ese caso y tambien cuando la swap
+# en disco no da para la memoria. Tres salidas: "na"/"no" no hiberna y dice
+# por que; si no se pudo preguntar (sin busctl, sin logind) NO se toma por un
+# no: se sigue como antes y decide el kernel.
+puede_hibernar() {
+    command -v busctl >/dev/null 2>&1 || return 0
+    busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager CanHibernate 2>/dev/null \
+        | sed -n 's/^s "\(.*\)"$/\1/p'
+}
+
 hibernar() {
     local meminfo="${MEMINFO:-/proc/meminfo}" usado_kb swap_kb
+    case "$(puede_hibernar)" in
+        na)
+            notify-send -a Sesión "Este equipo no puede hibernar" \
+                "No hay swap en disco con sitio para la memoria (la zram vive en la RAM y se borra al apagar). Se arregla con: ./instalar.sh --hibernar" 2>/dev/null
+            return 1 ;;
+        no)
+            notify-send -a Sesión "Hibernar no está permitido" \
+                "El sistema no lo deja (logind: CanHibernate = no)" 2>/dev/null
+            return 1 ;;
+    esac
     usado_kb="$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if (t=="" || a=="") exit 1; print t-a}' "$meminfo")" || usado_kb=""
     swap_kb="$(awk '/^SwapFree:/{print $2}' "$meminfo")" || swap_kb=""
     if [ -z "$usado_kb" ] || [ -z "$swap_kb" ]; then

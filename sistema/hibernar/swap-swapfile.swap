@@ -1,0 +1,30 @@
+# /etc/systemd/system/swap-swapfile.swap
+# Lo pone ./instalar.sh --hibernar. Viene del repo de dotfiles: sistema/hibernar/.
+#
+# La swap EN DISCO donde se guarda la memoria al hibernar.
+#
+# CachyOS trae solo zram, que es swap DENTRO de la RAM: al apagarse se borra, y
+# por eso no vale para hibernar (logind contesta CanHibernate = "na" y
+# `systemctl hibernate` falla). Le paso a la laptop (Intel UHD 620) el
+# 2026-12-07; la PC hibernaba porque ya tenia su swap en disco.
+#
+# La prioridad va por DEBAJO de la de zram (100): en el dia a dia se sigue
+# usando zram, que es rapida, y este fichero solo se llena al hibernar. Para
+# volver no hace falta tocar el arranque: con UEFI, systemd apunta donde esta la
+# imagen en la variable EFI HibernateLocation y el hook `systemd` del initramfs
+# la lee (systemd 255 en adelante).
+#
+# Va como unidad y no como linea en /etc/fstab para no tocar un fichero del
+# usuario. El nombre de la unidad TIENE que ser el de la ruta
+# (`systemd-escape -p --suffix=swap /swap/swapfile`). Para quitarlo:
+# ./instalar.sh --hibernar-quitar.
+
+[Unit]
+Description=Swap en disco para hibernar (Celiuz)
+
+[Swap]
+What=/swap/swapfile
+Priority=10
+
+[Install]
+WantedBy=swap.target

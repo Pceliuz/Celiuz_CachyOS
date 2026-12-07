@@ -22,6 +22,8 @@
 #   ./instalar.sh --remoto-todo   TODO lo de Celiuz Remoto de una vez (PIDE SUDO)
 #   ./instalar.sh --radio         wifi y Bluetooth sin cortes, si tu equipo lo necesita (PIDE SUDO)
 #   ./instalar.sh --radio-quitar  lo quita
+#   ./instalar.sh --hibernar      swap en disco para poder hibernar, si solo hay zram (PIDE SUDO)
+#   ./instalar.sh --hibernar-quitar  la quita
 #
 # POR QUE HACE FALTA UN INSTALADOR Y NO VALEN CUATRO `ln`
 # ------------------------------------------------------
@@ -52,6 +54,8 @@ QUITAR_REMOTO_SISTEMA=0
 SOLO_REMOTO_TODO=0
 SOLO_RADIO=0
 QUITAR_RADIO=0
+SOLO_HIBERNAR=0
+QUITAR_HIBERNAR=0
 SOLO_REMOTO=0
 QUITAR_REMOTO=0
 REVISAR_APP=""
@@ -70,6 +74,8 @@ for arg in "$@"; do
         --remoto-todo)           SOLO_REMOTO_TODO=1 ;;
         --radio)                 SOLO_RADIO=1 ;;
         --radio-quitar)          QUITAR_RADIO=1 ;;
+        --hibernar)              SOLO_HIBERNAR=1 ;;
+        --hibernar-quitar)       QUITAR_HIBERNAR=1 ;;
         --remoto)                SOLO_REMOTO=1 ;;
         --remoto-quitar)         QUITAR_REMOTO=1 ;;
         --remoto-revisar)        REVISAR_APP=remoto ;;
@@ -77,7 +83,7 @@ for arg in "$@"; do
         --radio-dejar)           DEJAR_RADIO=1 ;;
         --radio-revisar)         REVISAR_APP=radio ;;
         --radio-aplica)          APLICA_RADIO=1 ;;
-        -h|--help)     sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+        -h|--help)     sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
         *) echo "instalar: no entiendo «$arg». Prueba --help" >&2; exit 2 ;;
     esac
 done
@@ -1347,6 +1353,138 @@ hibernar_estado() {
     fi
 }
 
+# --- 8d. Hibernar: swap en disco (--hibernar) -----------------------------------
+#
+# Para hibernar, la memoria se escribe en una swap que sobreviva al apagado. La
+# de fabrica de CachyOS es zram, que vive EN la RAM: con solo eso logind dice
+# CanHibernate = "na" y la opcion Hibernar del menu no hace nada. Le paso a la
+# laptop el 2026-12-07; la PC ya tenia su swap en disco (puesta a mano).
+#
+# Lo que decide NO es portatil o sobremesa, ni Intel o AMD: es si hay swap en
+# disco. Con graficos integrados (i915, amdgpu) hibernar no pide nada mas; con
+# NVIDIA hace falta ademas el paso 8c. Por eso un equipo que ya tiene su swap en
+# disco (la PC) no se toca: el paso dice que esta y se va.
+#
+# No entra en la instalacion normal: son GB de disco (tantos como RAM) y no
+# todo el mundo hiberna. La normal solo dice como esta; se pone a proposito con
+# `./instalar.sh --hibernar`, que PIDE TU CONTRASEÑA.
+#
+# El fichero va en /swap/swapfile. En btrfs, /swap es un subvolumen propio: btrfs
+# no deja fotografiar un subvolumen con una swap activa dentro (snapper y
+# limine-snapper-sync se pararian), y uno anidado queda fuera de las fotos de @.
+
+SWAP_UNIDAD="$REPO/sistema/hibernar/swap-swapfile.swap"
+# CELIUZ_SWAP_UNIDAD y PROC_SWAPS solo los cambian las pruebas (unidad/hibernar-swap).
+SWAP_UNIDAD_PUESTA="${CELIUZ_SWAP_UNIDAD:-/etc/systemd/system/swap-swapfile.swap}"
+SWAP_DIR="/swap"
+SWAP_FICHERO="$SWAP_DIR/swapfile"
+PROC_SWAPS="${PROC_SWAPS:-/proc/swaps}"
+
+# swap_disco_kb — KB de swap activa que NO es zram. Falla si no se puede leer.
+swap_disco_kb() {
+    [ -r "$PROC_SWAPS" ] || return 1
+    awk 'NR > 1 && $1 !~ /^\/dev\/zram/ { s += $3 } END { print s + 0 }' "$PROC_SWAPS"
+}
+
+# swap_hibernar_gib — tanta swap como RAM, redondeada hacia arriba a GiB. La
+# imagen va comprimida y suele ocupar menos, pero lo que ya este en la swap de
+# disco cuenta tambien, y quedarse corto aborta la hibernacion.
+swap_hibernar_gib() {
+    awk '/^MemTotal:/ { print int(($2 + 1048575) / 1048576) }' /proc/meminfo
+}
+
+# lo que contesta logind (yes / na / no / challenge), o nada si no se pudo preguntar
+logind_puede_hibernar() {
+    busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager CanHibernate 2>/dev/null \
+        | sed -n 's/^s "\(.*\)"$/\1/p'
+}
+
+hibernar_swap_estado() {
+    local kb
+    if ! kb="$(swap_disco_kb)"; then
+        gris "  hibernar: no pude leer $PROC_SWAPS"
+    elif [ "$kb" -gt 0 ]; then
+        gris "  hibernar: hay swap en disco ($((kb / 1024)) MB)"
+    else
+        gris "  hibernar: solo hay zram (swap en la RAM), así que Hibernar no funciona;"
+        gris "  si lo quieres: ./instalar.sh --hibernar (crea $SWAP_FICHERO, pide tu contraseña)"
+    fi
+}
+
+hibernar_swap_instalar() {
+    titulo "8d. Hibernar: swap en disco"
+    local kb gib fs libre
+    kb="$(swap_disco_kb)" || kb=0
+    if [ "$kb" -gt 0 ] && [ ! -f "$SWAP_UNIDAD_PUESTA" ]; then
+        gris "  ya hay swap en disco ($((kb / 1024)) MB) y no es la de aqui: no se toca"
+        return 0
+    fi
+    gib="$(swap_hibernar_gib)"
+    fs="$(findmnt -no FSTYPE /)"
+    if [ ! -e "$SWAP_FICHERO" ]; then
+        case "$fs" in
+            btrfs|ext4|xfs) ;;
+            *) aviso "no sé crear la swap en un sistema de ficheros $fs: hazla a mano"; return 1 ;;
+        esac
+        libre="$(df --output=avail -BG / | tail -1 | tr -dc 0-9)"
+        if [ "${libre:-0}" -lt $((gib + 10)) ]; then
+            aviso "hibernar necesita $gib GB en el disco y solo hay ${libre:-?} GB libres: no la creo"
+            return 1
+        fi
+    fi
+    if [ "$SOLO_REVISAR" -eq 0 ] && ! pedir_permiso "crear la swap en disco para hibernar"; then
+        aviso "sin contraseña no se creó la swap para hibernar"
+        return 1
+    fi
+    if [ ! -e "$SWAP_FICHERO" ]; then
+        gris "  creando $SWAP_FICHERO de $gib GB ($fs)..."
+        if [ "$fs" = btrfs ]; then
+            if [ ! -d "$SWAP_DIR" ]; then raiz btrfs subvolume create "$SWAP_DIR"; fi
+            raiz btrfs filesystem mkswapfile --size "${gib}g" "$SWAP_FICHERO"
+        else
+            raiz mkdir -p "$SWAP_DIR"
+            raiz fallocate -l "${gib}G" "$SWAP_FICHERO"
+            raiz chmod 600 "$SWAP_FICHERO"
+            raiz mkswap "$SWAP_FICHERO"
+        fi || { aviso "no se pudo crear $SWAP_FICHERO"; return 1; }
+    fi
+    if ! cmp -s "$SWAP_UNIDAD" "$SWAP_UNIDAD_PUESTA"; then
+        raiz install -D -m 644 -o root -g root "$SWAP_UNIDAD" "$SWAP_UNIDAD_PUESTA"
+        raiz systemctl daemon-reload
+    fi
+    raiz systemctl enable --now swap-swapfile.swap 2>/dev/null \
+        || { aviso "systemctl no pudo encender swap-swapfile.swap: mira «systemctl status swap-swapfile.swap»"; return 1; }
+    [ "$SOLO_REVISAR" -eq 1 ] && return 0
+    case "$(logind_puede_hibernar)" in
+        yes|challenge) hecho "  swap en disco puesta: Hibernar ya funciona (SUPER+SHIFT+P)" ;;
+        "") hecho "  swap en disco puesta (no pude preguntar a logind si ya se puede hibernar)" ;;
+        *) aviso "la swap está puesta pero logind sigue sin dejar hibernar (CanHibernate = $(logind_puede_hibernar))" ;;
+    esac
+}
+
+hibernar_swap_quitar() {
+    titulo "Quitar la swap de hibernar"
+    if [ ! -f "$SWAP_UNIDAD_PUESTA" ] && [ ! -e "$SWAP_FICHERO" ]; then
+        gris "  no estaba puesta"
+        return 0
+    fi
+    if [ "$SOLO_REVISAR" -eq 0 ] && ! pedir_permiso "quitar la swap de hibernar"; then
+        aviso "sin contraseña no se quitó la swap de hibernar"
+        return 1
+    fi
+    raiz systemctl disable --now swap-swapfile.swap >/dev/null 2>&1
+    raiz rm -f "$SWAP_UNIDAD_PUESTA"
+    raiz systemctl daemon-reload
+    raiz rm -f "$SWAP_FICHERO"
+    if [ "$(findmnt -no FSTYPE /)" = btrfs ] && [ -d "$SWAP_DIR" ]; then
+        raiz btrfs subvolume delete "$SWAP_DIR" >/dev/null
+    else
+        raiz rmdir "$SWAP_DIR" 2>/dev/null
+    fi
+    hecho "  quitada: Hibernar deja de estar disponible"
+}
+
 # --- 9. Celiuz Remoto --------------------------------------------------------
 #
 # Se deja TODO puesto (la CLI, la app de la PC, su icono y la unidad de
@@ -1890,6 +2028,10 @@ elif [ "$SOLO_RADIO" -eq 1 ]; then
     radio_instalar
 elif [ "$QUITAR_RADIO" -eq 1 ]; then
     radio_quitar
+elif [ "$SOLO_HIBERNAR" -eq 1 ]; then
+    hibernar_swap_instalar
+elif [ "$QUITAR_HIBERNAR" -eq 1 ]; then
+    hibernar_swap_quitar
 elif [ "$SOLO_REMOTO_TODO" -eq 1 ]; then
     remoto_todo
 elif [ "$QUITAR_REMOTO_SISTEMA" -eq 1 ]; then
@@ -1921,6 +2063,7 @@ else
     sddm_paso
     usb_paso
     hibernar_paso
+    hibernar_swap_estado
     apps_opcionales
     recargar_sesion
 fi

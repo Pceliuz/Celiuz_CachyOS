@@ -58,7 +58,28 @@ Pendiente:
 
 ---
 
-## 2026-11-18 (PC): cuatro arreglos antes de llevar el repo a la laptop
+## 2026-12-07 (laptop): Hibernar no hacía nada
+
+La única swap de la laptop era **zram**, que vive en la RAM y se borra al
+apagar: logind contestaba `CanHibernate = "na"` y el menú (que miraba el
+`SwapFree` de `/proc/meminfo`, zram incluida) llamaba a `systemctl hibernate`
+para nada. La PC hiberna porque ya tenía swap en disco (puesta a mano).
+
+- **`./instalar.sh --hibernar`** (pide contraseña; `--hibernar-quitar` lo
+  quita): crea `/swap/swapfile` del tamaño de la RAM (en btrfs, `/swap` es un
+  subvolumen propio, para que snapper pueda seguir fotografiando `@`) y la
+  enciende con `sistema/hibernar/swap-swapfile.swap`, prioridad 10, por debajo
+  de zram. **Si el equipo ya tiene swap en disco no toca nada** (la PC). La
+  vuelta no necesita `resume=`: con UEFI la apunta systemd en la variable
+  `HibernateLocation`. La instalación normal solo dice cómo está.
+- **`sesion.sh` pregunta antes a logind**: `na`/`no` no hiberna y lo dice;
+  si no contesta, sigue como antes.
+- Lo que decide no es portátil/sobremesa ni Intel/AMD: es tener swap en disco,
+  y con NVIDIA además el paso 8c. Con gráficos integrados de AMD (amdgpu) no
+  debería hacer falta nada más, pero **no se ha probado en uno**.
+- Puesto en la laptop: `CanHibernate` pasó a `yes`, y **probado en un ciclo
+  real el 2026-12-07** (SUPER+SHIFT+P → Hibernar → encender): vuelve limpio.
+
 
 Los cuatro con su prueba y comprobados en la sesión real:
 

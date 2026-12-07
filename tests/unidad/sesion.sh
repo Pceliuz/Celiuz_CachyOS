@@ -38,6 +38,11 @@ binario_falso systemctl 0
 binario_falso hyprctl 0
 binario_falso notify-send 0
 binario_falso uwsm 0   # `uwsm check is-active` sale con 0: sesion con uwsm
+# logind de mentira: contesta lo que diga $TMP/logind (yes de fabrica). Sin
+# esto se le preguntaria al logind REAL, y en un equipo sin swap en disco
+# diria "na" y las pruebas de hibernar dependerian de la maquina.
+echo yes > "$TMP/logind"
+binario_falso busctl 0 'echo "s \"$(cat "'"$TMP"'/logind")\""'
 
 # responder <linea>... — lo que "pulsara" el usuario en cada menu
 responder() { printf '%s\n' "$@" > "$TMP/respuestas"; }
@@ -146,6 +151,34 @@ limpiar; responder 2; correr_meminfo "$TMP/no-existe"
 afirmar_igual "0" "$codigo" "termina bien"
 afirmar "no hiberna" test ! -f "$REGISTRO/systemctl.log"
 afirmar_contiene "$REGISTRO/notify-send.log" "No hiberno" "avisa de que no puede comprobarlo"
+
+# --- 6. Hibernar: primero se le pregunta a logind --------------------------------
+#
+# La laptop solo tenia zram (swap EN la RAM): el SwapFree contaba como sitio,
+# se llamaba a `systemctl hibernate` y no pasaba nada (2026-12-07). logind
+# contesta "na" ahi; el menu tiene que decirlo y no intentarlo.
+
+titulo "6. logind dice na (solo zram): no hiberna y dice como arreglarlo"
+limpiar; cabe; echo na > "$TMP/logind"; responder 2; correr_meminfo "$TMP/meminfo"
+afirmar_igual "0" "$codigo" "termina bien"
+afirmar "no hiberna" test ! -f "$REGISTRO/systemctl.log"
+afirmar_contiene "$REGISTRO/notify-send.log" "no puede hibernar" "avisa de que no puede"
+afirmar_contiene "$REGISTRO/notify-send.log" "instalar.sh --hibernar" "y dice como se arregla"
+
+titulo "6b. logind dice no: tampoco"
+limpiar; cabe; echo no > "$TMP/logind"; responder 2; correr_meminfo "$TMP/meminfo"
+afirmar "no hiberna" test ! -f "$REGISTRO/systemctl.log"
+afirmar_contiene "$REGISTRO/notify-send.log" "no está permitido" "avisa"
+
+titulo "6c. logind no contesta: «no lo sé» no es «no», hiberna como antes"
+limpiar; cabe; binario_falso busctl 1; responder 2; correr_meminfo "$TMP/meminfo"
+afirmar_contiene "$REGISTRO/systemctl.log" "^hibernate$" "hiberna"
+
+titulo "6d. logind dice challenge (pedira permiso): hiberna"
+limpiar; cabe; echo challenge > "$TMP/logind"
+binario_falso busctl 0 'echo "s \"$(cat "'"$TMP"'/logind")\""'
+responder 2; correr_meminfo "$TMP/meminfo"
+afirmar_contiene "$REGISTRO/systemctl.log" "^hibernate$" "hiberna"
 
 afirmar_intacta_la_casa_real
 resumen

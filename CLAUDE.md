@@ -238,6 +238,7 @@ Y hay cosas que directamente **no viven en el repo**, por lo mismo:
 | `~/.config/celiuz/repetidor.conf` (0600) | el repetidor wifi: `encendido`, `nombre`, `clave`. En `~/.config` fijo (lo lee root) |
 | `/run/celiuz-repetidor/estado.json` | lo que está haciendo el repetidor, para el panel (sin la contraseña) |
 | `/usr/local/lib/celiuz-repetidor/`, `celiuz-repetidor@.service`, su polkit y su conf de NM | el repetidor: lo copia `instalar.sh --repetidor` desde `sistema/repetidor/` |
+| `/swap/swapfile` y `/etc/systemd/system/swap-swapfile.swap` | la swap EN DISCO para hibernar (con solo zram no se puede): la crea `instalar.sh --hibernar` desde `sistema/hibernar/`, y solo si el equipo no tiene otra swap en disco |
 | `/etc/systemd/logind.conf.d/celiuz-sin-sak.conf` | `HandleSecureAttentionKey=ignore`: Ctrl+Alt+Shift+Esc ya no saca SDDM encima del bloqueo. Lo COPIA `instalar.sh --sddm` desde `sistema/logind/`; la instalación normal avisa si falta |
 | `/etc/polkit-1/rules.d/50-celiuz-remoto.rules` y compañía | Celiuz Remoto tras reiniciar, con TU usuario dentro: lo copia `instalar.sh --remoto-sistema` (lista entera en `remoto/DISEÑO.md`) |
 
