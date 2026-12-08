@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 hypr/scripts/lib/panel_capa.py — lo comun de los paneles que cuelgan de la
-barra al pinchar un icono (bluetooth-panel.py, wifi-panel.py).
+barra al pinchar un icono (bluetooth-panel.py, wifi-panel.py, sonido-panel.py).
 
 Es una capa de Wayland (gtk-layer-shell), como el panel de calendario: queda
 bajo la barra, encima de las apps, y Hyprland no la cuenta como ventana. Lo que
@@ -364,7 +364,7 @@ def _ruta_pid(nombre):
 
 
 # Los paneles de la barra se excluyen: abrir uno cierra los demas.
-PANELES = ("bluetooth-panel", "wifi-panel", "calendar-panel")
+PANELES = ("bluetooth-panel", "wifi-panel", "calendar-panel", "sonido-panel")
 
 
 def _pid_de(nombre):

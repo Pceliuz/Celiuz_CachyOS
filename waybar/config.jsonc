@@ -142,7 +142,11 @@
             "default": ["󰕿", "󰖀", "󰕾"]
         },
         "scroll-step": 5,
-        "on-click": "pavucontrol",
+        // El panel de sonido: elegir salida (audifonos, parlantes, pantalla)
+        // y microfono a un clic. pavucontrol, con el boton del medio o desde
+        // «Ajustes avanzados» del panel.
+        "on-click": "$HOME/.config/hypr/scripts/sonido-panel.py",
+        "on-click-middle": "pavucontrol",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
         "tooltip-format": "{desc} — {volume}%"
     },

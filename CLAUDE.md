@@ -1047,7 +1047,7 @@ vacía los dos. Si añades otra forma de arrancar cosas, añádela ahí.
   lista, cerrarse al alejar el puntero salvo `ocupado()`, el interruptor de
   abrir/cerrar y el `hold` de las barras) **y `lib/panel_estilo.py`** (el CSS,
   sin GTK, entero de la paleta). Hoy los usan `bluetooth-panel.py`,
-  `wifi-panel.py` y `calendar-panel.py`. Un panel nuevo hereda de `PanelCapa`;
+  `wifi-panel.py`, `calendar-panel.py` y `sonido-panel.py`. Un panel nuevo hereda de `PanelCapa`;
   no se copia. **Y se excluyen**: abrir uno cierra los otros (`PANELES`, un
   panel nuevo se añade ahí). `_cerrar_los_otros()` ESPERA a que el viejo salga:
   su `release` a la barra tiene que llegar antes que el `hold` del nuevo,
@@ -1077,6 +1077,16 @@ vacía los dos. Si añades otra forma de arrancar cosas, añádela ahí.
   segundo deja la tarjeta sin conectarse sola a nada hasta que alguien la
   conecte a mano.
 
+- **Con EasyEffects, cambiar de salida es cambiar la PREDETERMINADA**: las apps
+  suenan por su sink virtual y él manda lo procesado a la predeterminada, así
+  que mover una app en pavucontrol no dura (la vuelve a coger). Lo hace el
+  panel de sonido (`sonido-panel.py`, clic en el volumen de la barra; la
+  lógica en `lib/sonido_salidas.py`). Y unos audífonos Bluetooth pueden estar
+  conectados y NO aceptar el audio: el nodo pasa a `error` y el diario de
+  wireplumber dice «Failure in Bluetooth audio transport» (2026-12-06, igual
+  con AAC que con SBC); no se oye nada y nadie lo dice. El panel lo vigila
+  unos segundos tras cambiar y vuelve a la salida de antes. Lo vigila
+  `tests/unidad/sonido-panel.sh`.
 - **`@DEFAULT_AUDIO_SINK@` NO es «lo que estás oyendo».** Si la
   predeterminada se fijó a mano alguna vez (`default.configured.audio.sink` en
   `~/.local/state/wireplumber/default-nodes`), WirePlumber la mantiene al

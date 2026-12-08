@@ -83,7 +83,7 @@ kill "$AJENO"; wait "$AJENO" 2>/dev/null
 
 titulo "4. Los tres paneles llaman a lanzar() con su nombre de la lista"
 python3 -c "import sys; sys.path.insert(0, '$LIB'); import panel_capa as pc; print(pc.PANELES)" > "$TMP/lista"
-for p in bluetooth-panel wifi-panel calendar-panel; do
+for p in bluetooth-panel wifi-panel calendar-panel sonido-panel; do
     afirmar_contiene "$TMP/lista" "'$p'" "$p esta en PANELES"
     afirmar_contiene "$REPO/hypr/scripts/$p.py" "pc\.lanzar\(\"$p\"" "$p.py usa lanzar(\"$p\", ...)"
 done
