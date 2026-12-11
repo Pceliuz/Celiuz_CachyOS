@@ -31,6 +31,16 @@ instalar sin esa parte; la contraseña la pide la tarjeta del repo
 (el instalador de la app escribe `sudo` como siempre). Lo que imprime cada
 orden sale en un registro, con los enlaces clicables (el de Tailscale).
 
+**Lo que falta se ve, con su orden** (pedido por el usuario el 2026-11-19, y
+«para todos»): a una app instalada a medias le sale arriba de la ficha un
+recuadro de aviso con lo que falta (las líneas `falta` de su `revisar`), el
+botón «Completar ahora» y la misma orden para la terminal, ENTERA y con
+«Copiar» (`cd <carpeta de la app> && <instalar> && <sistema>`). `instalar.sh`
+hace lo mismo en su resumen: cada `aviso "qué pasa" "orden"` sale con la orden
+resaltada y, al final, el recuadro «FALTA EJECUTAR», con las apps de fuera a
+medias incluidas (`apps_catalogo.py pendientes`). Una orden suelta
+(`./instalar.sh --sistema`) no vale: no dice de qué carpeta es.
+
 **La migración:** un equipo que ya tenía Celiuz Remoto (la orden
 `celiuz-remoto` enlazada al repo, o lo de tras reiniciar) o la radio (sus
 ficheros en `/etc`) los conserva: `./instalar.sh` los marca como elegidos y

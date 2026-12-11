@@ -24,6 +24,10 @@ COMO SE PORTA
 - Lo que pide contraseña lo dice ANTES, con la frase de su ficha
   (`pide_sudo`), y deja elegir instalarla sin esa parte. La contraseña la
   pide la tarjeta del repo (pedir-clave.py), nunca esta ventana.
+- Si a una app instalada le falta algo, sale ARRIBA de su ficha un recuadro
+  de aviso con lo que falta, el boton que lo completa y la misma orden para
+  la terminal, entera y con «Copiar» (el porque, en lib/apps_catalogo.py: «Lo
+  que falta se dice con su orden»).
 - Lo que imprime cada orden sale en el registro de abajo. Un enlace ahi
   (el de iniciar sesion en Tailscale, por ejemplo) se abre con un clic.
 """
@@ -84,6 +88,13 @@ def css(C, fuente):
     .no {{ color: {v['alerta']}; }}
     .sudo {{ border-radius: 10px; padding: 8px 10px; color: {v['atencion']};
              background-color: {r(C['atencion'], .10)}; border: 1px solid {r(C['atencion'], .35)}; }}
+    .pendiente {{ border-radius: 12px; padding: 14px; border: 2px solid {v['atencion']};
+                  background-color: {r(C['atencion'], .12)}; }}
+    .pendiente .cabeza {{ color: {v['atencion']}; font-weight: bold; font-size: 14px; }}
+    .pendiente .falta {{ color: {v['luz']}; font-size: 13px; }}
+    .orden {{ font-family: "MesloLGS Nerd Font Mono", monospace; font-size: 12px; color: {v['luz']};
+              background-color: {v['abismo']}; border-radius: 8px; padding: 8px 10px;
+              border: 1px solid {r(C['atencion'], .5)}; }}
     .confirma {{ border-radius: 12px; padding: 12px; border: 1px solid {v['amatista']};
                  background-color: {r(C['violeta'], .18)}; }}
     button {{ padding: 6px 14px; font-size: 13px; }}
@@ -387,9 +398,8 @@ class Catalogo(Gtk.Box):
         if self.ocupado == e["id"]:
             texto, clase = "trabajando…", "falta"
         self.ficha.pack_start(etiqueta(texto.upper(), ("estado", clase)), False, False, 0)
-        if e["instalada"]:
-            for m in x.get("faltas") or []:
-                self.ficha.pack_start(etiqueta("· " + m, ("tenue",), envolver=True, ancho=60), False, False, 0)
+        if e["instalada"] and x.get("lista") is False:
+            self.ficha.pack_start(self._pendiente(e, x), False, False, 0)
         if x.get("aplica") is False and x.get("motivo"):
             self.ficha.pack_start(etiqueta(x["motivo"], ("tenue",), envolver=True, ancho=60), False, False, 0)
 
@@ -437,6 +447,45 @@ class Catalogo(Gtk.Box):
                                            ("tenue",), envolver=True), False, False, 0)
         self.ficha.show_all()
 
+    def _pendiente(self, e, x):
+        """El recuadro de lo que le falta: que, el boton y la orden de terminal."""
+        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        caja.get_style_context().add_class("pendiente")
+        caja.pack_start(etiqueta("⚠  FALTA ESTO PARA QUE FUNCIONE", ("cabeza",)), False, False, 0)
+        for m in cat.faltas_de(x.get("faltas") or []):
+            caja.pack_start(etiqueta("✗  " + m, ("falta",), envolver=True, ancho=60), False, False, 0)
+
+        fila = Gtk.Box(spacing=10)
+        b = boton("Completar ahora", ("lleno",), lambda: self.pedir("completar", e["id"]))
+        b.set_sensitive(self.ocupado is None)
+        fila.pack_start(b, False, False, 0)
+        if cat.pide_sudo(e):
+            fila.pack_start(etiqueta("pide tu contraseña", ("tenue",)), False, False, 0)
+        caja.pack_start(fila, False, False, 0)
+
+        orden = cat.orden_terminal(e)
+        if orden:
+            caja.pack_start(etiqueta("o en una terminal (cópiala tal cual):", ("tenue",)), False, False, 0)
+            linea = Gtk.Box(spacing=8)
+            # Pango parte una ruta por la «/» aunque se le pida por palabras: se
+            # salta de linea tras cada «&&», que bash y fish leen igual si se
+            # copia a mano. «Copiar» copia la linea unica.
+            texto = etiqueta(orden.replace(" && ", " &&\n"), ("orden",))
+            texto.set_selectable(True)
+            linea.pack_start(texto, True, True, 0)
+            copiar = boton("Copiar", ("suave",))
+            copiar.set_valign(Gtk.Align.CENTER)
+            copiar.connect("clicked", self._copiar, orden)
+            linea.pack_start(copiar, False, False, 0)
+            caja.pack_start(linea, False, False, 0)
+        return caja
+
+    @staticmethod
+    def _copiar(b, texto):
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(texto, -1)
+        b.set_label("¡Copiada!")
+        GLib.timeout_add_seconds(2, lambda: (b.set_label("Copiar"), False)[1])
+
     def _enlace_github(self, e):
         web = e["repo"][:-4] if e["repo"].endswith(".git") else e["repo"]
         b = Gtk.LinkButton.new_with_label(web, "  Ver en GitHub")
@@ -457,10 +506,6 @@ class Catalogo(Gtk.Box):
                 caja.pack_start(boton("Abrir", ("lleno",), lambda: self.abrir(e)), False, False, 0)
             if x.get("nueva"):
                 b = boton("Actualizar", (), lambda: self.lanzar("actualizar", e["id"]))
-                b.set_sensitive(quieto)
-                caja.pack_start(b, False, False, 0)
-            if x.get("lista") is False:
-                b = boton("Completar", (), lambda: self.pedir("instalar", e["id"]))
                 b.set_sensitive(quieto)
                 caja.pack_start(b, False, False, 0)
             b = boton("Quitar", ("peligro",), lambda: self.pedir("quitar", e["id"]))
@@ -502,8 +547,11 @@ class Catalogo(Gtk.Box):
     def pedir(self, que, app_id):
         """Instalar sin contraseña va directo; lo demas pregunta antes."""
         e = self._app(app_id)
-        if que == "instalar" and not cat.pide_sudo(e):
+        if que in ("instalar", "completar") and not cat.pide_sudo(e):
             self.lanzar("instalar", app_id, False)
+            return
+        if que == "completar":
+            self.lanzar("instalar", app_id, True)   # la contraseña la pide la tarjeta
             return
         self.confirmando = (que, app_id)
         self._pintar_ficha()
@@ -535,12 +583,29 @@ class Catalogo(Gtk.Box):
                     ok = cat.actualizar(e, linea)
                 else:
                     ok = cat.quitar(e, linea, con_sistema=con_sistema)
+                if ok and que != "quitar" and self._sigue_faltando(app_id, linea):
+                    ok = "a medias"
             except Exception as ex:          # que un fallo no deje la ventana bloqueada
                 linea("error inesperado: %r" % (ex,))
                 ok = False
             GLib.idle_add(self._terminado, ok)
 
         threading.Thread(target=trabajo, daemon=True).start()
+
+    @staticmethod
+    def _sigue_faltando(app_id, linea):
+        """Tras instalar: si aun le falta algo, lo dice con su orden y da True."""
+        e = cat.buscar(app_id)
+        lista, lineas = cat.revisar(e) if e else (None, [])
+        if lista is not False:
+            return False
+        linea("")
+        linea("⚠ instalada, pero AÚN FALTA:")
+        for m in cat.faltas_de(lineas):
+            linea("  ✗ " + m)
+        linea("  → «Completar ahora» arriba, o en una terminal:")
+        linea("    " + (cat.orden_terminal(e) or ""))
+        return True
 
     def _escribir(self, l):
         fin = self.buffer.get_end_iter()
@@ -570,7 +635,8 @@ class Catalogo(Gtk.Box):
         self._abrir_uri(self.buffer.get_text(a, b, False))
 
     def _terminado(self, ok):
-        self._escribir("✓ listo" if ok else "✗ no se pudo terminar: lo de arriba dice por qué")
+        self._escribir({True: "✓ listo", "a medias": "⚠ a medias: lo que falta, en el recuadro de arriba"}
+                       .get(ok, "✗ no se pudo terminar: lo de arriba dice por qué"))
         self.ocupado = None
         self.recargar()
         return False

@@ -155,10 +155,11 @@ end)
 -- ese fondo salia LECHOSO, como un velo gris; sin el se ve nitido con el tinte
 -- violeta de cada app, que es lo que eligio el usuario mirando las dos cosas
 -- lado a lado. Las GTK4 (Control de volumen) ya salian nitidas sin regla.
+-- VS Code (clase `code`) desde el 2026-12-11, con scripts/vscode-transparente.py.
 -- Una clase que no este en el equipo no hace nada.
 hl.window_rule({
     name  = "fondo-nitido",
-    match = { class = "^(kitty|org\\.kde\\.dolphin)$" },
+    match = { class = "^(kitty|org\\.kde\\.dolphin|code)$" },
     no_blur = true,
 })
 

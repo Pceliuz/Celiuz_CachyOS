@@ -5,7 +5,75 @@ viejo, mandan el `README.md` y el `CLAUDE.md`. Las crónicas de sesiones
 anteriores, con todo lo medido, están en **`HISTORIAL.md`** (antes vivían aquí y
 el fichero llegó a 1238 líneas).
 
-Última sesión: **2026-11-18**, en la **PC** (con Claude Code, a petición de Parzival).
+Última sesión: **2026-12-11**, en la **PC** (con Claude Code, a petición de Parzival).
+
+---
+
+## 2026-12-11 (PC): VS Code translúcido, y el modo programador con el fondo animado
+
+- **VS Code deja ver el fondo** como kitty y Dolphin:
+  `hypr/scripts/vscode-transparente.py aplicar` (y `quitar`, `estado`). VS Code
+  es Electron y su ventana solo es transparente si se CREA así: se parchea una
+  línea de `resources/app/out/mainImpl.js` (el original queda al lado,
+  `.antes-celiuz`; ese fichero no está en los `checksums`, no sale el aviso de
+  «instalación corrupta») y se ponen ~230 colores en
+  `workbench.colorCustomizations` de su `settings.json`, todos de la paleta.
+  Hay que cerrarlo entero y abrirlo una vez. **Una actualización de VS Code se
+  lleva el parche**: `instalar.sh --revisar` lo avisa con la orden. No entra
+  solo en la instalación (toca ficheros del programa): se elige.
+- **Los «plomitos»** (lo vio el usuario al pasar el puntero por los ficheros y
+  la terminal): los grises de fábrica de hover, selección, menús y las líneas
+  fijas (sticky scroll). Se cazaron con un barrido: una copia de VS Code en una
+  pantalla virtual (escritorio 8), el ratón por CDP
+  (`--remote-debugging-port`) en una rejilla de 22 px, preguntando en cada
+  punto qué elemento (y `::before`/`::after`) tiene fondo gris. 48 → 0, también
+  con el menú contextual abierto. Las líneas fijas van ENCIMA del texto:
+  transparentes no se leen (fue un fallo de la primera versión).
+- **Y los negros** (el mismo día): la ayuda al pasar el puntero y la línea
+  fija de la terminal salían como bloques negros (`$abismo` casi opaco). Ahora
+  van en `$apagado` al 92 % con borde `$amatista`, comparadas tres variantes en
+  vivo. La ayuda lleva el fondo en DOS capas anidadas (se sumaban): el CSS deja
+  solo la de fuera. El desenfoque (`backdrop-filter`) se probó y NO actúa:
+  esos globos van en una capa aparte y no ven el código de debajo. Y una
+  trampa de la prueba: en una ventana SIN FOCO VS Code pone la barra de título
+  al 60 % de opacidad, y el menú File, que cuelga de ella, sale translúcido y
+  debajo de la barra lateral; con foco (lo normal al hacer clic) sale bien.
+  `aplicar` rehace el parche desde el original si cambió el CSS.
+- **Modo programador**: `apagar_fondo` pasa a ser `false` de fábrica — el fondo
+  animado se queda (y se pausa con una app encima, como fuera del modo).
+- Pendiente: mirar en vivo los desplegables que no se abrieron en la prueba
+  (sugerencias del editor, avisos, el diff) por si queda algún gris.
+
+---
+
+## 2026-11-19 (PC): Cell-Cast no compartía nada, y lo pendiente ya se ve
+
+Parzival reinició, probó Cell-Cast y no llegó imagen. Tres causas, medidas:
+
+1. **La cámara «Celular» no existía**: faltaba `./instalar.sh --sistema` de
+   Cell-Cast (en `~/.local/share/celiuz/apps/cell-cast`, no en los dotfiles).
+   Se había corrido el `sudo modprobe -r/modprobe v4l2loopback` que sugiere
+   `celiuz-cast revisar` (sale en el diario a las 23:41), pero sin
+   `/etc/modprobe.d/celiuz-cast.conf` eso carga el módulo sin la cámara.
+   **Pendiente en el repo de Cell-Cast**: esa pista engaña; tendría que decir
+   la orden entera del `--sistema`.
+2. **adb veía el HONOR como «no permissions»** hasta un `adb kill-server`. El
+   servidor de adb lo arranca `celiuz-remoto-anclaje` en la pantalla de inicio,
+   cuando el USB aún es de `sddm`; el Xiaomi pasa por `android-udev`
+   (`adbusers`), pero el HONOR (`339b:107d`) **no está en su lista** y solo
+   recibe la ACL al entrar, que adb ya no vuelve a mirar. Cell-Cast cogía el
+   Xiaomi, que no tiene la app. Arreglo propuesto (sin hacer): una regla de
+   udev por la interfaz de adb (`ID_USB_INTERFACES` con `ff4201`), sea cual
+   sea el fabricante.
+3. Y lo que pidió arreglar: **tardó en saber qué faltaba ejecutar**. Ahora el
+   catálogo enseña un recuadro de aviso con lo que falta, «Completar ahora» y
+   la orden entera con «Copiar»; y `instalar.sh` resalta cada orden y cierra
+   con «FALTA EJECUTAR» (detalle en `CATALOGO.md`). Pruebas en
+   `tests/unidad/catalogo-apps.sh`.
+
+Aparte: `node` está roto en el sistema (`libsimdjson.so.36` no está, una
+actualización a medias), y por eso fallan `e2e/remoto-app`,
+`unidad/remoto-inicio` y `unidad/remoto-mando` (igual en `HEAD` limpio).
 
 ---
 

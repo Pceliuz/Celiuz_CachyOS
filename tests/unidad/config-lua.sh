@@ -90,8 +90,8 @@ afirmar_igual "False" "$(consulta "$TMP/pc.json" 'any(r.get("focus_on_activate")
 
 # 2026-11-02: las apps con fondo translucido (kitty, Dolphin con Kvantum)
 # enseñan el wallpaper NITIDO; con el blur de Hyprland salia lechoso.
-afirmar_igual "True" "$(consulta "$TMP/pc.json" 'any(r.get("no_blur") is True and r["match"].get("class")=="^(kitty|org\\.kde\\.dolphin)$" for r in R["reglas"])')" \
-    "kitty y Dolphin sin desenfoque detras (fondo-nitido)"
+afirmar_igual "True" "$(consulta "$TMP/pc.json" 'any(r.get("no_blur") is True and r["match"].get("class")=="^(kitty|org\\.kde\\.dolphin|code)$" for r in R["reglas"])')" \
+    "kitty, Dolphin y VS Code sin desenfoque detras (fondo-nitido)"
 # Y la transparencia es SOLO del fondo de cada app: la opacidad de la ventana
 # entera se probo y se descarto el mismo dia (los videos y las fotos se ven
 # lavados). Que nadie la vuelva a bajar para todas.

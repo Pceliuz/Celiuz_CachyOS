@@ -173,6 +173,19 @@ afirmar_contiene "$TMP/salida" "modo gaming" "diciendo por qué"
 afirmar "y no queda estado" test ! -e "$ESTADO"
 rm -f "$XDG_RUNTIME_DIR/modo-gaming.prueba.json"
 
+# --- El fondo en video, de fabrica se queda --------------------------------------
+titulo "El fondo en video"
+apagar() { python3 -c "import sys; sys.path.insert(0, '$S/lib'); import programador as p; print(p.ajustes()['apagar_fondo'])"; }
+afirmar_igual "False" "$(apagar)" "de fábrica se queda (el usuario lo quiere detrás de las apps translúcidas)"
+# Lo de abajo prueba que se va cuando se pide, y que vuelve al salir.
+python3 - "$XDG_CONFIG_HOME/celiuz/modo-programador.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["apagar_fondo"] = True
+json.dump(d, open(sys.argv[1], "w"))
+PY
+afirmar_igual "True" "$(apagar)" "con apagar_fondo: true, se va"
+
 # --- Entrar -------------------------------------------------------------------------
 titulo "Entrar"
 : > "$REGISTRO/hyprctl.log"

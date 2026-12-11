@@ -102,8 +102,32 @@ hecho() { [ "$SOLO_REVISAR" -eq 1 ] || verde "$*"; }
 gris()  { printf '\033[90m%s\033[0m\n' "$(corto "$*")"; }
 titulo() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
+amarillo() { printf '\033[1;33m%s\033[0m\n' "$*"; }
+
+# aviso "que pasa" ["orden"]: con orden, sale resaltada debajo y otra vez al
+# final, en el recuadro «FALTA EJECUTAR» del resumen. La orden va ENTERA y lista
+# para pegar (con su `cd`, ver en_repo): el 2026-11-19 el usuario tardo en saber
+# que le faltaba por ejecutar, y un «./instalar.sh» a secas no dice de que
+# carpeta es (el de Cell-Cast no es el de los dotfiles).
 AVISOS=()
-aviso() { AVISOS+=("$1"); rojo "  ! $1"; }
+ORDENES=()      # «orden<TAB>que arregla», en el orden en que salieron
+aviso() {
+    AVISOS+=("$1"); rojo "  ! $1"
+    if [ -n "${2:-}" ]; then
+        ORDENES+=("$2"$'\t'"$1")
+        amarillo "      ▶ $2"
+    fi
+}
+# La carpeta para escribirla en una terminal: con ~, y escapada si hace falta.
+ruta_terminal() {
+    case "$HOME" in ""|/) printf '%q' "$1"; return ;; esac
+    case "$1" in
+        "$HOME") printf '~' ;;
+        "$HOME"/*) printf '~/%q' "${1#"$HOME"/}" ;;
+        *) printf '%q' "$1" ;;
+    esac
+}
+en_repo() { printf 'cd %s && %s' "$(ruta_terminal "$REPO")" "$*"; }
 
 hacer() {
     # Ejecuta, o solo lo cuenta si es --revisar.
@@ -144,8 +168,7 @@ comprobar_dependencias() {
     if [ ${#faltan[@]} -eq 0 ]; then
         verde "  todo lo imprescindible esta instalado"
     else
-        aviso "faltan paquetes: ${faltan[*]}"
-        gris "    sudo pacman -S ${faltan[*]}"
+        aviso "faltan paquetes: ${faltan[*]}" "sudo pacman -S ${faltan[*]}"
     fi
 
     # Los de las teclas de funcion van APARTE de los imprescindibles: sin ellos
@@ -169,8 +192,8 @@ comprobar_dependencias() {
         command -v "$binario" >/dev/null 2>&1 || sin_teclas+=("${teclas[$binario]}")
     done
     if [ ${#sin_teclas[@]} -gt 0 ]; then
-        aviso "las teclas de funcion no haran nada sin: ${sin_teclas[*]}"
-        gris "    sudo pacman -S ${sin_teclas[*]}"
+        aviso "las teclas de funcion no haran nada sin: ${sin_teclas[*]}" \
+              "sudo pacman -S ${sin_teclas[*]}"
     fi
 
     # Y lo mismo con la grabacion de pantalla: SUPER+R esta puesto en los
@@ -179,8 +202,8 @@ comprobar_dependencias() {
     # wf-recorder; el porque del cambio, en la cabecera de grabar.sh.
     # El escritorio arranca igual, de ahi que sea un aviso y no un error.
     if ! command -v gpu-screen-recorder >/dev/null 2>&1; then
-        aviso "SUPER+R (grabar la pantalla) no hara nada sin: gpu-screen-recorder"
-        gris "    sudo pacman -S gpu-screen-recorder"
+        aviso "SUPER+R (grabar la pantalla) no hara nada sin: gpu-screen-recorder" \
+              "sudo pacman -S gpu-screen-recorder"
     fi
 
     # El overlay de FPS del modo gaming (Supr en la PC, Insert en un portatil) lo
@@ -188,15 +211,15 @@ comprobar_dependencias() {
     # tecla no hace NADA, sin un error en ningun sitio: paso en la laptop el
     # 2026-10-20. lib32 hace falta para los juegos de 32 bits.
     if ! command -v mangohud >/dev/null 2>&1; then
-        aviso "el overlay de FPS del modo gaming no saldra sin: mangohud lib32-mangohud"
-        gris "    sudo pacman -S mangohud lib32-mangohud"
+        aviso "el overlay de FPS del modo gaming no saldra sin: mangohud lib32-mangohud" \
+              "sudo pacman -S mangohud lib32-mangohud"
     fi
 
     # El QR de «Compartir red» del panel de red sale de qrencode. Sin el, el
     # panel lo dice en su sitio y enseña la contraseña igual: es un aviso.
     if ! command -v qrencode >/dev/null 2>&1; then
-        aviso "«Compartir red» del panel de red no podra hacer el QR sin: qrencode"
-        gris "    sudo pacman -S qrencode"
+        aviso "«Compartir red» del panel de red no podra hacer el QR sin: qrencode" \
+              "sudo pacman -S qrencode"
     fi
 
     # Y el Bluetooth, solo si el equipo tiene: sin adaptador el modulo de la
@@ -206,12 +229,12 @@ comprobar_dependencias() {
     # conecten solos.
     if compgen -G '/sys/class/bluetooth/hci*' >/dev/null; then
         if ! command -v bluetui >/dev/null 2>&1; then
-            aviso "«Ajustes avanzados» del panel de Bluetooth no hara nada sin: bluetui"
-            gris "    sudo pacman -S bluetui"
+            aviso "«Ajustes avanzados» del panel de Bluetooth no hara nada sin: bluetui" \
+                  "sudo pacman -S bluetui"
         fi
         if ! systemctl is-active --quiet bluetooth.service 2>/dev/null; then
-            aviso "este equipo tiene Bluetooth pero su servicio esta parado"
-            gris "    sudo systemctl enable --now bluetooth"
+            aviso "este equipo tiene Bluetooth pero su servicio esta parado" \
+                  "sudo systemctl enable --now bluetooth"
         fi
     fi
 
@@ -226,7 +249,7 @@ comprobar_dependencias() {
     familias="$(fc-list : family 2>/dev/null || true)"
     case "$familias" in
         *"MesloLGS Nerd Font"*) ;;
-        *) aviso "falta la fuente de iconos: sudo pacman -S ttf-meslo-nerd" ;;
+        *) aviso "falta la fuente de iconos" "sudo pacman -S ttf-meslo-nerd" ;;
     esac
     # Los kanji del titulo de la pantalla de bloqueo (彼岸花, y el mismo texto en
     # el tema de SDDM). Sin esta fuente no fallan: salen como cuadrados vacios,
@@ -235,7 +258,7 @@ comprobar_dependencias() {
     # latino no la necesita para nada.
     case "$familias" in
         *"Noto Sans CJK"*) ;;
-        *) aviso "falta la fuente de los kanji del bloqueo: sudo pacman -S noto-fonts-cjk"
+        *) aviso "falta la fuente de los kanji del bloqueo" "sudo pacman -S noto-fonts-cjk"
            gris "    sin ella, el titulo 彼岸花 sale como cuadrados (cambialo en hypr/hyprlock-pantalla.conf)" ;;
     esac
 }
@@ -327,8 +350,8 @@ saludo_fish() {
     fotos="$("$REPO/hypr/scripts/saludo.sh" --carpeta)"
     gris "  las imagenes, en el repo: $fotos ($(find "$fotos" -maxdepth 1 -type f 2>/dev/null | wc -l))"
     if ! command -v fastfetch >/dev/null 2>&1; then
-        aviso "el saludo de la terminal necesita: fastfetch"
-        gris "    sudo pacman -S fastfetch"
+        aviso "el saludo de la terminal necesita: fastfetch" \
+              "sudo pacman -S fastfetch"
     fi
     command -v fish >/dev/null 2>&1 || { gris "  sin fish: nada que enganchar"; return 0; }
     local conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"
@@ -382,8 +405,8 @@ kitty_iconos() {
     if [ -n "$fuente" ]; then
         gris "    los iconos, de: $fuente"
     else
-        aviso "no hay una Nerd Font normal (no Mono): los iconos se quedan pequeños"
-        gris "    sudo pacman -S ttf-nerd-fonts-symbols"
+        aviso "no hay una Nerd Font normal (no Mono): los iconos se quedan pequeños" \
+              "sudo pacman -S ttf-nerd-fonts-symbols"
     fi
 }
 
@@ -438,10 +461,22 @@ transparencia() {
         fi
     fi
 
+    # VS Code: no se pone solo, porque es parchear los ficheros del programa
+    # (scripts/vscode-transparente.py dice por que). Se dice como; y si se
+    # eligio y una version nueva de VS Code se llevo el parche, se avisa.
+    local vsc="hypr/scripts/vscode-transparente.py"
+    "$REPO/$vsc" estado >/dev/null 2>&1
+    case $? in
+        0) gris "  VS Code: translucido" ;;
+        1) aviso "VS Code se actualizo y volvio a ser opaco (luego, ciérralo y ábrelo)" \
+                 "$(en_repo "$vsc" aplicar)" ;;
+        2) gris "  VS Code: opaco; para verlo translucido: $vsc aplicar" ;;
+    esac
+
     # Qt: Kvantum. Sin el paquete no hay tema base, y las apps Qt siguen opacas.
     if [ ! -f "$KVANTUM_BASE/$(basename "$KVANTUM_BASE").kvconfig" ]; then
-        aviso "sin kvantum, Dolphin y las apps Qt se quedan con el fondo opaco"
-        gris "    sudo pacman -S kvantum"
+        aviso "sin kvantum, Dolphin y las apps Qt se quedan con el fondo opaco" \
+              "sudo pacman -S kvantum"
         return 0
     fi
     if [ "$SOLO_REVISAR" -eq 1 ]; then
@@ -1101,16 +1136,16 @@ sddm_instalar() {
 
     # Estar instalado no es estar arrancando.
     if ! systemctl is-enabled sddm.service >/dev/null 2>&1; then
-        aviso "SDDM no esta habilitado: el tema se instala, pero no lo veras hasta activarlo"
-        gris "    sudo systemctl enable sddm.service"
+        aviso "SDDM no esta habilitado: el tema se instala, pero no lo veras hasta activarlo" \
+              "sudo systemctl enable sddm.service"
     fi
 
     # El modulo QML de video. Se busca la carpeta y no se pregunta a pacman a
     # proposito: asi la comprobacion sigue diciendo la verdad en una distro que
     # no sea Arch.
     if [ ! -d /usr/lib/qt6/qml/QtMultimedia ] && [ ! -d /usr/lib64/qt6/qml/QtMultimedia ]; then
-        aviso "falta el modulo QML de video: el fondo saldra quieto (fotograma)"
-        gris "    sudo pacman -S qt6-multimedia qt6-multimedia-ffmpeg"
+        aviso "falta el modulo QML de video: el fondo saldra quieto (fotograma)" \
+              "sudo pacman -S qt6-multimedia qt6-multimedia-ffmpeg"
     fi
 
     # Un `Current=` en /etc/sddm.conf GANA sobre el drop-in, asi que si hay uno
@@ -1223,18 +1258,18 @@ sddm_estado() {
         for f in Main.qml FondoVideo.qml Colores.qml theme.conf metadata.desktop; do
             cmp -s "$REPO/sddm/celiuz/$f" "$SDDM_TEMA/$f" || vieja="$vieja $f"
         done
-        [ -z "$vieja" ] || aviso "el tema instalado es una copia VIEJA (${vieja# }): lo pone ./instalar.sh (pide tu contraseña)"
+        [ -z "$vieja" ] || aviso "el tema instalado es una copia VIEJA (${vieja# }) (pide tu contraseña)" "$(en_repo ./instalar.sh)"
         cmp -s "$SDDM_SAK_ORIGEN" "$SDDM_SAK" \
-            || aviso "Ctrl+Alt+Shift+Esc puede sacar SDDM encima del bloqueo: lo arregla ./instalar.sh (pide tu contraseña)"
+            || aviso "Ctrl+Alt+Shift+Esc puede sacar SDDM encima del bloqueo (pide tu contraseña)" "$(en_repo ./instalar.sh)"
         if [ -d "$SDDM_COMPARTIDA" ]; then
             gris "    el fondo se rehace solo al cambiar de fondo"
         else
-            aviso "el fondo del login NO se actualiza solo (instalacion antigua)"
-            gris "    se arregla pasando una vez:  ./instalar.sh (pide tu contraseña)"
+            aviso "el fondo del login NO se actualiza solo (instalacion antigua; pide tu contraseña)" \
+                  "$(en_repo ./instalar.sh)"
         fi
     else
         if command -v sddm >/dev/null 2>&1; then
-            aviso "la pantalla de inicio de sesion no esta puesta: la pone ./instalar.sh (pide tu contraseña)"
+            aviso "la pantalla de inicio de sesion no esta puesta (pide tu contraseña)" "$(en_repo ./instalar.sh)"
         else
             echo "  este equipo no usa SDDM: no hay nada que poner"
         fi
@@ -1282,9 +1317,9 @@ usb_paso() {
 
 usb_estado() {
     if [ ! -f "$GANCHO_USB_PUESTO" ]; then
-        aviso "el teclado inalambrico puede no volver al despertar: lo arregla ./instalar.sh (pide tu contraseña)"
+        aviso "el teclado inalambrico puede no volver al despertar (pide tu contraseña)" "$(en_repo ./instalar.sh)"
     elif ! cmp -s "$GANCHO_USB" "$GANCHO_USB_PUESTO"; then
-        aviso "el gancho del USB al despertar es una copia vieja: lo pone ./instalar.sh (pide tu contraseña)"
+        aviso "el gancho del USB al despertar es una copia vieja (pide tu contraseña)" "$(en_repo ./instalar.sh)"
     else
         gris "  teclado USB al despertar: gancho puesto"
     fi
@@ -1326,7 +1361,7 @@ hibernar_instalar() {
     if raiz $regenerar </dev/null >/dev/null 2>&1; then
         hecho "  initramfs sin el driver de NVIDIA: hibernar ya puede volver"
     else
-        aviso "$regenerar fallo: corre «sudo $regenerar» y mira el error"
+        aviso "$regenerar fallo: córrelo tú y mira el error" "sudo $regenerar"
     fi
 }
 
@@ -1345,9 +1380,9 @@ hibernar_estado() {
     if ! hibernar_aplica; then
         gris "  hibernar: sin NVIDIA, nada que ajustar"
     elif [ ! -f "$HIBERNAR_CONF_PUESTO" ]; then
-        aviso "con NVIDIA, hibernar no vuelve (arranca de cero): lo arregla ./instalar.sh (pide tu contraseña)"
+        aviso "con NVIDIA, hibernar no vuelve (arranca de cero) (pide tu contraseña)" "$(en_repo ./instalar.sh)"
     elif ! cmp -s "$HIBERNAR_CONF" "$HIBERNAR_CONF_PUESTO"; then
-        aviso "el ajuste de hibernar es una copia vieja: lo pone ./instalar.sh (pide tu contraseña)"
+        aviso "el ajuste de hibernar es una copia vieja (pide tu contraseña)" "$(en_repo ./instalar.sh)"
     else
         gris "  hibernar con NVIDIA: driver fuera del initramfs"
     fi
@@ -1544,7 +1579,8 @@ print("\n".join(anclaje.revisar()["falta"]))' "$REPO/remoto/servidor" 2>/dev/nul
         else
             aviso "Celiuz Remoto esta encendido pero no corre: journalctl --user -u celiuz-remoto"
         fi
-        [ -n "$faltan" ] && aviso "a Celiuz Remoto le falta $faltan: ./instalar.sh --remoto-todo (pide sudo)"
+        [ -n "$faltan" ] && aviso "a Celiuz Remoto le falta $faltan (pide tu contraseña)" \
+                                 "$(en_repo ./instalar.sh --remoto-todo)"
     else
         echo "  apagado (es opcional: se enciende desde la app Celiuz Remoto)"
         [ -n "$faltan" ] && gris "    para usarlo hace falta $faltan: ./instalar.sh --remoto-todo (pide sudo)"
@@ -1643,15 +1679,16 @@ remoto_sistema_quitar() {
 # quedo vieja respecto al repo (una copia que se separa no avisa sola).
 remoto_sistema_estado() {
     if [ ! -f "$RS_UNIDAD" ]; then
-        gris "    tras reiniciar, apagar y entrar desde SDDM: ./instalar.sh --remoto-sistema (pide sudo)"
+        aviso "Celiuz Remoto aún no puede apagar ni entrar tras reiniciar (pide tu contraseña)" \
+              "$(en_repo ./instalar.sh --remoto-sistema)"
         return
     fi
     if ! cmp -s "$REPO/remoto/sistema/entrar.py" "$RS_PROGRAMA" || \
        ! cmp -s "$REPO/remoto/sistema/celiuz-remoto-entrar@.service" "$RS_UNIDAD" || \
        ! cmp -s "$REPO/remoto/sistema/celiuz-remoto.tmpfiles" "$RS_TMPFILES"; then
-        aviso "la parte de root de Celiuz Remoto está vieja: ./instalar.sh --remoto-sistema"
+        aviso "la parte de root de Celiuz Remoto está vieja" "$(en_repo ./instalar.sh --remoto-sistema)"
     elif python3 "$REPO/remoto/sistema/sddm_conf.py" "$RS_SDDM_CONF" >/dev/null 2>&1; then
-        aviso "$RS_SDDM_CONF fija la sesion sin uwsm para el autologin: ./instalar.sh --remoto-sistema"
+        aviso "$RS_SDDM_CONF fija la sesion sin uwsm para el autologin" "$(en_repo ./instalar.sh --remoto-sistema)"
     else
         gris "    tras reiniciar: apagar y entrar desde SDDM, puesto"
     fi
@@ -1695,7 +1732,7 @@ remoto_todo() {
     if [ "$SOLO_REVISAR" -eq 0 ] && ! tailscale ip -4 >/dev/null 2>&1; then
         echo "  Tailscale sin sesion: abre el enlace que sale y entra con TU cuenta"
         echo "  (la misma que pondras en el celular)"
-        raiz tailscale up || aviso "Tailscale sigue sin sesion: sudo tailscale up"
+        raiz tailscale up || aviso "Tailscale sigue sin sesion" "sudo tailscale up"
     fi
     tailscale ip -4 >/dev/null 2>&1 && hecho "  Tailscale conectado: $(tailscale ip -4 | head -1)"
 
@@ -1814,9 +1851,9 @@ radio_estado() {
         done < <(radio_destinos "$que")
         case "$que" in
             rtw88) [ "$falta" -eq 0 ] && gris "  wifi rtw88: sin ahorro de energia, puesto" \
-                   || aviso "el wifi (rtw88) se corta con el ahorro de energia: ./instalar.sh --radio (pide sudo)" ;;
+                   || aviso "el wifi (rtw88) se corta con el ahorro de energia (pide tu contraseña)" "$(en_repo ./instalar.sh --radio)" ;;
             btusb) [ "$falta" -eq 0 ] && gris "  Bluetooth USB: sin suspension automatica, puesto" \
-                   || aviso "el Bluetooth corta los auriculares con la suspension automatica: ./instalar.sh --radio (pide sudo)" ;;
+                   || aviso "el Bluetooth corta los auriculares con la suspension automatica (pide tu contraseña)" "$(en_repo ./instalar.sh --radio)" ;;
         esac
     done
 }
@@ -1990,6 +2027,12 @@ apps_opcionales() {
         case "$id" in celiuz-remoto|radio) continue ;; esac
         gris "  $id: instalada en $raiz (se revisa y se actualiza desde el catalogo)"
     done < <(python3 "$REPO/hypr/scripts/lib/fichas.py" instaladas 2>/dev/null)
+    # Las de fuera a medias, con la orden que las completa (Remoto y la radio
+    # ya lo dicen arriba, en sus secciones).
+    local nombre faltas orden
+    while IFS=$'\t' read -r id nombre faltas orden; do
+        [ -n "$id" ] && aviso "a $nombre le falta: $faltas" "$orden"
+    done < <(python3 "$REPO/hypr/scripts/lib/apps_catalogo.py" pendientes --fuera 2>/dev/null)
 
     hacer update-desktop-database "$DATOS/applications" 2>/dev/null
     hacer gtk-update-icon-cache -f -t "$DATOS/icons/hicolor" 2>/dev/null
@@ -2073,6 +2116,23 @@ if [ ${#AVISOS[@]} -eq 0 ]; then
     verde "  sin pendientes"
 else
     for a in "${AVISOS[@]}"; do rojo "  ! $a"; done
+fi
+# Lo que hay que ejecutar, aparte y bien a la vista: cada orden una vez, con lo
+# que arregla debajo.
+if [ ${#ORDENES[@]} -gt 0 ]; then
+    echo
+    printf '\033[1;30;43m  FALTA EJECUTAR — copia cada orden tal cual en una terminal  \033[0m\n'
+    declare -A vista=()
+    for o in "${ORDENES[@]}"; do
+        orden="${o%%$'\t'*}"
+        [ -n "${vista[$orden]:-}" ] && continue
+        vista[$orden]=1
+        echo
+        amarillo "  $orden"
+        for p in "${ORDENES[@]}"; do
+            [ "${p%%$'\t'*}" = "$orden" ] && gris "      ↳ ${p#*$'\t'}"
+        done
+    done
 fi
 echo
 echo "Cierra la sesion y vuelve a entrar para que Hyprland lea todo esto."

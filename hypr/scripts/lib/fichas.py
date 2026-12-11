@@ -30,7 +30,10 @@ engordan). Version 1:
     ordenes      instalar, revisar, quitar (obligatorias) y sistema +
                  sistema_quitar (las dos o ninguna): ordenes que se lanzan
                  DESDE la raiz del repo. `revisar` contesta con su codigo de
-                 salida: 0 es «todo listo». Opcional, `aplica`: 0 si la app
+                 salida: 0 es «todo listo»; si no, las lineas que empiezan por
+                 «falta» (o «[FALTA]») son lo que se ensena resaltado, con la
+                 orden que lo completa (`instalar` + `sistema`, desde la raiz).
+                 Opcional, `aplica`: 0 si la app
                  tiene sentido en ESTE equipo (lo que imprima es el motivo);
                  la radio la usa para no ofrecerse donde no hay que arreglar.
     abrir        opcional: la orden que la abre una vez instalada

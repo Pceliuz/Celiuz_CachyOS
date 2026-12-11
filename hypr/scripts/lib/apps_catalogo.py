@@ -12,6 +12,9 @@ fichas.py.
     apps_catalogo.py instalar ID [--sin-sistema]
     apps_catalogo.py actualizar ID
     apps_catalogo.py quitar ID [--sin-sistema]
+    apps_catalogo.py pendientes [--fuera]      las instaladas a las que les falta
+                                               algo: id, nombre, que falta y la
+                                               orden que lo completa (por tabuladores)
 
 QUE ES CADA COSA
 ----------------
@@ -33,6 +36,17 @@ como siempre. Sin terminal, sudo recuerda la contraseña por PROCESO PADRE: con
 el `exec` del envoltorio, el padre de cada sudo es el instalador, y la tarjeta
 sale una vez por orden (lo vigila tests/unidad/catalogo-apps.sh).
 
+LO QUE FALTA SE DICE CON SU ORDEN
+---------------------------------
+Una app instalada a medias (sin la parte del sistema, o sin reiniciar) tiene que
+decir QUE le falta y QUE hay que ejecutar, y bien a la vista: el 2026-11-19 el
+usuario reinicio, Cell-Cast no compartia nada, y tardo en saber que faltaba su
+`./instalar.sh --sistema`, que ademas es de la carpeta de la app y no de los
+dotfiles. De la salida de `revisar` cuentan las lineas que empiezan por «falta»
+(`faltas_de`; el resto es detalle), y la orden sale ENTERA, con su `cd`
+(`orden_terminal`): se pega en cualquier terminal y hace lo mismo que el boton
+«Completar».
+
 LA UNICA PUERTA A INTERNET
 --------------------------
 `bajar()`. Todo lo que sale a la red desde aqui pasa por ella (y `git`, que
@@ -44,6 +58,7 @@ las fichas y de ahi se clona.
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -262,6 +277,39 @@ def _orden(e, nombre):
 def pide_sudo(e):
     """La frase de para que pide contraseña, o None."""
     return (e.get("ficha") or {}).get("pide_sudo") if _orden(e, "sistema") else None
+
+
+FALTA = re.compile(r"^\W*falta\b[\s\]):—-]*", re.IGNORECASE)    # «falta ...», «[FALTA] ...», «✗ falta: ...»
+
+
+def faltas_de(lineas):
+    """De lo que imprimio `revisar`, lo que FALTA (sin los «bien» de alrededor
+    y sin la palabra «falta», que ya la dice quien lo ensena).
+    Si ninguna linea lo dice asi, todas: mejor de mas que callarse."""
+    faltas = [" ".join(FALTA.sub("", l).split()) for l in lineas if FALTA.match(l)]
+    return [f for f in faltas if f] or [l.strip() for l in lineas if l.strip()]
+
+
+def ruta_corta(ruta):
+    """La ruta para escribirla en una terminal: con ~ y entre comillas solo si
+    hace falta (una captura o un chat no ensenan tu usuario)."""
+    casa = os.path.expanduser("~")
+    if casa not in ("", "/") and (ruta == casa or ruta.startswith(casa + os.sep)):
+        resto = os.path.relpath(ruta, casa)
+        return "~" if resto == "." else "~/" + shlex.quote(resto)
+    return shlex.quote(ruta)
+
+
+def orden_terminal(e, con_sistema=True):
+    """La orden que deja la app entera, para pegarla en una terminal: la de
+    instalar y, si la tiene, la del sistema, desde la carpeta de la app (las
+    ordenes de la ficha se lanzan desde ahi)."""
+    if not e.get("raiz") or not e.get("ficha"):
+        return None
+    partes = [_orden(e, "instalar")]
+    if con_sistema and _orden(e, "sistema"):
+        partes.append(_orden(e, "sistema"))
+    return "cd %s && %s" % (ruta_corta(e["raiz"]), " && ".join(p for p in partes if p))
 
 
 def revisar(e):
@@ -524,6 +572,15 @@ def _cli(argv):
         else:
             ok = quitar(e, imprimir, con_sistema=sistema)
         return 0 if ok else 1
+    if argv[:1] == ["pendientes"]:
+        for e in apps():
+            if not e["instalada"] or ("--fuera" in argv and e["origen"] != "fuera"):
+                continue
+            lista, lineas = revisar(e)
+            if lista is False:
+                print("\t".join([e["id"], e["ficha"]["nombre"], "; ".join(faltas_de(lineas)),
+                                  orden_terminal(e) or ""]))
+        return 0
     print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
     return 2
 

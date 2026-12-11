@@ -28,9 +28,11 @@ cada cosa; en corto:
   - Los escritorios son libres: nada de «una app por escritorio». Un editor y
     dos terminales en el mismo es como se programa.
   - La barra de arriba se queda (reloj, red, escritorios); el dock se va, que
-    lleva juegos. Fondo en video fuera (la VRAM es para los modelos de IA y lo
-    que compiles), avisos en «no molestar», y el borde de las ventanas y el
-    fondo con el tema del modo. Las animaciones se quedan.
+    lleva juegos. El fondo en video se queda (2026-12-11: se ve detras de las
+    apps translucidas, y se para con una app encima como siempre); con
+    `apagar_fondo` se va y deja la VRAM a los modelos de IA. Avisos en «no
+    molestar» y el borde de las ventanas con el tema del modo. Las animaciones
+    se quedan.
   - Con varias pantallas, SOLO se toca la de trabajo (la enfocada al entrar):
     en la otra puede seguir el anime, como pidio el usuario. El inicio deja
     abrir una app en la otra pantalla (Shift+Enter).

@@ -31,7 +31,9 @@ LOS AJUSTES (~/.config/celiuz/modo-programador.json, no se versiona)
     ocultar       ids que no deben salir ("desktop:vim")
     no_molestar   true: los avisos en «no molestar» mientras dura (de fabrica)
     apagar_fondo  true: el fondo en video fuera (deja la VRAM a los modelos de
-                  IA y a lo que compiles; de fabrica)
+                  IA y a lo que compiles). De fabrica NO (2026-12-11): el
+                  usuario lo quiere animado detras de las apps translucidas,
+                  y que se pare con una app encima le vale, como fuera del modo
     tema          {clave: "#rrggbb"} para cambiar colores del tema (abajo)
     menu          ids de las apps fijadas en el menu rapido, en orden. Sin el,
                   las de fabrica (favoritas_de_fabrica()); al fijar o quitar
@@ -177,7 +179,7 @@ def ajustes():
             tema[k] = v
     return {"apps": apps_, "ocultar": {str(x) for x in datos.get("ocultar", [])},
             "no_molestar": datos.get("no_molestar", True) is not False,
-            "apagar_fondo": datos.get("apagar_fondo", True) is not False,
+            "apagar_fondo": datos.get("apagar_fondo", False) is True,
             "tema": tema}
 
 

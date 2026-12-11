@@ -13,6 +13,9 @@
 #   el envoltorio (sin terminal, sudo recuerda la contraseña por proceso padre:
 #   sin el exec, preguntaria en cada sudo).
 # - Version nueva en GitHub: se ve, y «actualizar» la trae y reinstala.
+# - Le falta algo: `pendientes` dice que (solo las lineas «falta») y la orden
+#   entera que lo completa, y `instalar.sh --revisar` la pone en su recuadro
+#   «FALTA EJECUTAR».
 # - Quitar: sistema, usuario, anuncio y la carpeta clonada; pero una app que
 #   clonaste TU en otra carpeta no se borra.
 # - instalar.sh: --remoto / --remoto-quitar / --remoto-revisar, la radio con
@@ -135,7 +138,25 @@ rm -f "$MARCA"
 salida="$(python3 "$CAT" estado --json 2>&1)"
 afirmar "revisar dice que le falta algo" grep -q '"estado": "le falta algo"' <<< "$salida"
 afirmar "  y que" grep -q 'falta lo del sistema' <<< "$salida"
+# Lo que falta se dice con la orden ENTERA que lo completa (2026-11-19: el
+# usuario no sabia que faltaba el --sistema, ni de que carpeta era).
+salida="$(python3 "$CAT" pendientes 2>&1)"; codigo=$?
+afirmar_igual "0" "$codigo" "pendientes no revienta"
+IFS=$'\t' read -r p_id p_nombre p_faltas p_orden <<< "$salida"
+afirmar_igual "app-falsa" "$p_id" "  y la nombra"
+afirmar_igual "lo del sistema" "$p_faltas" "  con lo que falta (sin repetir «falta»)"
+afirmar_igual "cd ~/.local/share/celiuz/apps/app-falsa && ./instalar.sh && ./instalar.sh --sistema" \
+    "$p_orden" "  y la orden entera, con su cd y con ~"
+afirmar_igual "$(printf 'la camara\nel servicio')" \
+    "$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import apps_catalogo as c
+print("\n".join(c.faltas_de(["  [bien ] adb", "  [FALTA] la camara", "  bien   x", "  falta  el servicio"])))' \
+    "$(dirname "$CAT")")" "  «[FALTA]» y «falta» cuentan; los «bien», no"
+salida="$("$REPO/instalar.sh" --revisar 2>&1)"
+afirmar "instalar.sh --revisar lo pone en «FALTA EJECUTAR»" grep -q 'FALTA EJECUTAR' <<< "$salida"
+afirmar "  con la orden entera" grep -qF -- "$p_orden" <<< "$salida"
 touch "$MARCA"
+salida="$(python3 "$CAT" pendientes 2>&1)"
+afirmar_igual "" "$salida" "completa, ya no sale en pendientes"
 
 titulo "5. Quitar"
 : > "$REGISTRO/app-falsa.log"

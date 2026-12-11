@@ -166,6 +166,10 @@ una ventana (`hypr/scripts/catalogo-apps.py`; la lógica, sin GTK, en
 es «anunciada» (`~/.local/share/celiuz/apps.d/<id>`). Lo que ya estaba puesto
 de antes del catálogo se queda (`apps_opcionales` en `instalar.sh`). Antes de
 tocarlo, **`CATALOGO.md`**: el diseño, las piezas y cómo se añade una app.
+Y lo que falte por ejecutar se dice **con la orden entera y resaltada**: en
+`instalar.sh`, `aviso "qué pasa" "orden"` (la orden con su `cd`, `en_repo`), que
+acaba en el recuadro «FALTA EJECUTAR» del resumen; en el catálogo, el recuadro
+de la ficha. Nunca un `./instalar.sh` suelto en una frase gris.
 Dos cosas que no se negocian: **la única salida a internet es `bajar()`** (y
 `git`), y **la contraseña la pide la tarjeta del repo**: el catálogo pone
 delante en el PATH un `sudo` que hace `exec sudo -A` (sin el `exec`, sudo
@@ -220,6 +224,7 @@ Y hay cosas que directamente **no viven en el repo**, por lo mismo:
 | las líneas `celiuz-transparente` al final de `~/.config/gtk-{3.0,4.0}/gtk.css` y de `kitty.conf` | el fondo translúcido de las apps GTK y de kitty (`gtk/celiuz-transparente.css`, `kitty/celiuz-transparencia.conf`); `instalar.sh` las añade una vez |
 | `$XDG_RUNTIME_DIR/waybar-autohide.<firma>/<pantalla>/*.jsonc` | la config de cada waybar por pantalla: `"output"` + `include` de la del repo; la escribe `waybar-autohide.py` (`config_de_salida`) |
 | `~/.config/Kvantum/Celiuz/` y `style=kvantum` en `~/.config/qt6ct/qt6ct.conf` | el tema Qt translúcido (Dolphin), GENERADO por `gen-kvantum.py`; el qt6ct de antes queda en `qt6ct.conf.antes-celiuz`, y un tema de Kvantum que eligieras tú no se pisa |
+| el `mainImpl.js` de VS Code (con `.antes-celiuz` al lado), `workbench.colorCustomizations` de su `settings.json` y `~/.config/celiuz/vscode-transparente.json` | VS Code translúcido: lo pone `hypr/scripts/vscode-transparente.py aplicar`, que apunta qué claves puso para que `quitar` borre solo esas. Una actualización de VS Code se lleva el parche (`--revisar` lo avisa) |
 | `~/.config/celiuz/clima.conf` | `ubicacion` (auto / zona / fija), `clima = no`, `signo` del panel del reloj |
 | `~/.cache/celiuz/ubicacion.json`, `clima.json` | la ÚLTIMA ciudad (redondeada, 0600, sin historial) y el tiempo de hace menos de 15 min |
 | `~/.config/celiuz/bluetooth.conf` | `cerrojo` y `auto` del demonio; lo escriben también los interruptores del panel (`Ajustes.guardar`, que respeta lo escrito a mano) |
